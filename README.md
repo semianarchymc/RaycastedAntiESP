@@ -1,3 +1,14 @@
+## SemiAnarchyMC temporary build
+
+This build is based on RaycastedAntiESP 0.7.2 Paper 0.10.2. Hidden block
+entities use end stone in the End and netherrack in the Nether.
+[Cubicake/RaycastedAntiESP issue #105](https://github.com/Cubicake/RaycastedAntiESP/issues/105)
+
+After checking out this branch, initialise the submodules with
+`git submodule update --init --recursive`. Run `(cd leafpile && ./gen_sources.sh)`
+with JDK 25, then run `./gradlew :platform-paper:buildRelease` with JDK 21.
+The JAR is written to `platform-paper/build/libs/`.
+
 RaycastedAntiESP is a packet-based plugin for Paper, Folia, and its forks that hides entities (including players) and tile entities (blocks such as chests, banners, signs, etc) from players if they would not be visible to a legitimate player. It is **unbypassable** by design, as packets sent by the server are blocked from reaching the client unless the block/entity has been confirmed to be visible.
 This limits the usefulness of unfair advantages such as cheat clients, freecam, and x-ray, and completely blocks pie-ray.
 

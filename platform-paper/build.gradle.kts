@@ -140,6 +140,7 @@ tasks {
 }
 
 tasks.shadowJar {
+    from(rootProject.file("LICENSE"))
     dependencies {
         include(project(":logging"))
         include(project(":locatables"))
