@@ -117,6 +117,21 @@ class PEEntityStateReconciliationTaskTest {
     }
 
     @Test
+    void expiryRetainsOnlyFreshUpdatesForTheNextSpawn() {
+        PlayerData player = playerData();
+        int id = 46;
+        player.nettyData().addPostEntitySpawnTask(id, PEEntityStateReconciliationTask.velocity(
+                player, id, 1, 2, 3, 0));
+        player.nettyData().addPostEntitySpawnTask(id, PEEntityStateReconciliationTask.headLook(
+                player, id, 42, 1));
+        PacketEventsEntity entity = insertEntity(player, id);
+        player.nettyData().evictOldPendingPostSpawnTasks(EntitySpawnTask.TICKS_BEFORE_EVICTION);
+        player.nettyData().runPendingPostSpawnTaskForEntity(id);
+        assertEquals(0, entity.velocityX());
+        assertEquals(42, entity.headYaw());
+    }
+
+    @Test
     void deferredStateTaskUsesExistingEvictionBoundary() {
         PlayerData playerData = playerData();
         int entityID = 44;

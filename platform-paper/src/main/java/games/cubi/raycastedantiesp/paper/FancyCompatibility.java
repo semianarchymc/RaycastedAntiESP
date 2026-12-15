@@ -24,9 +24,12 @@ import org.bukkit.event.EventPriority;
 // This should not be an issue as NPCs and Holograms are typically static entities which are not spawned or unspawned.
 public class FancyCompatibility {
     FancyCompatibility() {
-        Logger.info("Attempting to initiate FancyNPCs and FancyHolograms compatibility layer. If you are not using those plugins, you will see an error. This is safe to ignore.", 5);
-        new NPCs();
-        new Holograms();
+        if (Bukkit.getPluginManager().getPlugin("FancyNpcs") != null) {
+            new NPCs();
+        }
+        if (Bukkit.getPluginManager().getPlugin("FancyHolograms") != null) {
+            new Holograms();
+        }
     }
 
     static class NPCs extends PaperListener {
