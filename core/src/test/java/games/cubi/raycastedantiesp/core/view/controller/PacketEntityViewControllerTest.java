@@ -8,6 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.view.controller;
 
+import games.cubi.raycastedantiesp.core.config.raycast.RaycastConfig;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.core.tracked.NettyEntity;
@@ -30,6 +31,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PacketEntityViewControllerTest {
@@ -92,6 +94,41 @@ class PacketEntityViewControllerTest {
             assertEquals(1, passenger.vehicleID(), "the passenger must remain attached to the self vehicle");
         }
         assertArrayEquals(new int[]{2, 3}, self.passengerIDs());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void rearRiderReceivesDriverFirstEvenIfTheDriverWasHiddenBeforeMounting() {
+        CONTROLLER.directlyShownEntityIDs.clear();
+        CONTROLLER.replacementPassengerPackets.clear();
+        UUID viewer = UUID.randomUUID();
+        registeredPlayers.add(viewer);
+        PlayerData data = PlayerRegistry.getInstance().registerAndGetPlayer(viewer, 0, 1, TestEntity::createSelf);
+        UUID world = UUID.randomUUID();
+        data.beginWorldTransition();
+        data.completeWorldTransition(world);
+        var vehicle = new TestEntity(data, 2, UUID.randomUUID(), true);
+        var driver = new TestEntity(data, 3, UUID.randomUUID(), false);
+        vehicle.setClientVisible(true);
+        driver.setClientVisible(false);
+        var vehicles = (EntityView<NettyEntity<?>>) (EntityView<?>) data.entityView();
+        var players = (EntityView<NettyEntity<?>>) (EntityView<?>) data.playerView();
+        vehicles.insertEntity(world, vehicle);
+        players.insertEntity(world, driver);
+
+        assertTrue(CONTROLLER.handleEntityPassengers(vehicle.entityID(), new int[]{3}, data, 16));
+        assertTrue(CONTROLLER.directlyShownEntityIDs.isEmpty());
+        assertArrayEquals(new int[0], CONTROLLER.replacementPassengerPackets.getLast());
+
+        assertFalse(CONTROLLER.handleEntityPassengers(vehicle.entityID(), new int[]{3, 1}, data, 17));
+        assertEquals(List.of(3), CONTROLLER.directlyShownEntityIDs);
+        assertArrayEquals(new int[]{3, 1}, vehicle.passengerIDs());
+        assertEquals(1, CONTROLLER.replacementPassengerPackets.size());
+        assertTrue(driver.clientVisible());
+        assertEquals(vehicle.entityID(), data.nettyData().getSelfEntity().vehicleID());
+
+        assertFalse(CONTROLLER.handleEntityPassengers(vehicle.entityID(), new int[]{3}, data, 18));
+        assertEquals(NettyEntity.NO_VEHICLE, data.nettyData().getSelfEntity().vehicleID());
     }
 
     private static EntityView<?> entityView(boolean playerView) {
@@ -197,6 +234,11 @@ class PacketEntityViewControllerTest {
     private static final class TestController extends PacketEntityViewController<Void> {
         private final List<Integer> directlyShownEntityIDs = new ArrayList<>();
         private final List<int[]> replacementPassengerPackets = new ArrayList<>();
+
+        @Override
+        protected RaycastConfig getCorrectConfig(EntityView<?> view) {
+            return new RaycastConfig(true, true, 1, 0, 32, 8, 1);
+        }
 
         @Override
         protected NettyEntity<?> createSelfEntity(PlayerData ownData, int entityID, UUID playerUUID) {
