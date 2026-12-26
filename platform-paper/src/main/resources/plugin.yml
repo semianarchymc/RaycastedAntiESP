@@ -5,6 +5,9 @@ api-version: '1.21.4'
 prefix: RaycastedAntiESP
 authors: [ _Cubicake ]
 load: STARTUP
+# Paper 26.4 replaces the YAML loader used by this release.
+libraries:
+    - org.spongepowered:configurate-yaml:4.2.0
 website: https://cubi.games
 permissions:
     raycastedantiesp.command:
