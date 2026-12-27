@@ -2,6 +2,9 @@
 
 This build is based on RaycastedAntiESP 0.7.2 Paper 0.10.2. Hidden block
 entities use end stone in the End and netherrack in the Nether.
+Set `checks.tile-entity.included-blocks: [minecraft:crafting_table]` and
+restart to apply the same visibility checks to crafting tables. The default
+list is empty. This works with full block tracking off.
 [Cubicake/RaycastedAntiESP issue #105](https://github.com/Cubicake/RaycastedAntiESP/issues/105)
 
 After checking out this branch, initialise the submodules with

@@ -64,6 +64,8 @@ checks:
 
             # You can add more excluded types using the name for the entity which would be used by the /summon <entity> command, adding "- <entity>" to the list above.
     tile-entity:
+        # Extra blocks to mask with the same visibility rules, e.g. [minecraft:crafting_table]. Requires a restart.
+        included-blocks: []
         enabled: true
         max-occluding-count: 3
         always-show-radius: 8

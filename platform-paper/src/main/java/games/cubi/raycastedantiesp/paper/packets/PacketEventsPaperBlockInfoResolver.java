@@ -14,11 +14,14 @@ import games.cubi.raycastedantiesp.core.chunks.BlockInfoResolver;
 import games.cubi.raycastedantiesp.packetevents.config.PacketEventsBlockProcessorConfig;
 import games.cubi.raycastedantiesp.paper.RaycastedAntiESP;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
 
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -28,16 +31,26 @@ public class PacketEventsPaperBlockInfoResolver implements BlockInfoResolver {
     private final boolean[] rawTileEntityArray;
     /** Anti-ESP managed tile entity state, after exemptions and force-includes. */
     private final boolean[] tileEntityArray;
+    private final List<BlockData> includedBlocks = new ArrayList<>();
 
     public static PacketEventsPaperBlockInfoResolver get;
 
     public PacketEventsPaperBlockInfoResolver() {
         get = this;
+        PacketEventsBlockProcessorConfig config = RaycastedAntiESP.getConfigManager().getExtensionConfig(PacketEventsBlockProcessorConfig.class);
+        if (config != null) {
+            for (String selector : config.includedBlocks()) {
+                try {
+                    includedBlocks.add(Bukkit.createBlockData(selector));
+                } catch (IllegalArgumentException e) {
+                    Logger.warning("Ignoring unknown block selector '" + selector + "' in checks.tile-entity.included-blocks", 4, getClass());
+                }
+            }
+        }
         boolean[][] result = iterateBlockIDs(false);
         occlusionArray = result[0];
         rawTileEntityArray = result[1];
-        tileEntityArray = Arrays.copyOf(rawTileEntityArray, rawTileEntityArray.length);
-        PacketEventsBlockProcessorConfig config = RaycastedAntiESP.getConfigManager().getExtensionConfig(PacketEventsBlockProcessorConfig.class);
+        tileEntityArray = result[2];
         if (config != null) {
             for (int blockStateId : config.tileEntityExemptedIds()) {
                 if (blockStateId >= 0 && blockStateId < tileEntityArray.length) {
@@ -53,7 +66,7 @@ public class PacketEventsPaperBlockInfoResolver implements BlockInfoResolver {
     }
 
     /**
-     * @return Boolean array with two nested boolean arrays. <code>boolean[0]</code> returns the occlusion status array, <code>boolean[1]</code> returns the tile entity status array. Both arrays are indexed by block state ID. Air blocks and invalid IDs are treated as non-occluding and non-tile-entity, and trailing air IDs are ignored to save memory.
+     * @return Boolean array with three nested boolean arrays. <code>boolean[0]</code> returns the occlusion status array, <code>boolean[1]</code> returns raw tile status, and <code>boolean[2]</code> includes configured masks. All arrays are indexed by block state ID. Air blocks and invalid IDs are treated as non-occluding and non-tile-entity, and trailing air IDs are ignored to save memory.
      */
     public boolean[][] iterateBlockIDs(boolean materialToIDMode) {
         boolean run = true;
@@ -61,6 +74,7 @@ public class PacketEventsPaperBlockInfoResolver implements BlockInfoResolver {
         int lastNonAirID = 0;
         Map<Integer, Boolean> occlusion = new HashMap<>(111000); //Tests show 30,000 block IDs in 1.21.11, and we scan forwards for 80k air ids just in case, so 111k is enough. This is a pointless micro optimization but why not
         Map<Integer, Boolean> tileEntity = new HashMap<>(111000);
+        BitSet included = new BitSet();
         int iterator = 0;
         while (run) {
             BlockData blockData = SpigotConversionUtil.toBukkitBlockData(WrappedBlockState.getByGlobalId(iterator));
@@ -86,6 +100,14 @@ public class PacketEventsPaperBlockInfoResolver implements BlockInfoResolver {
                 Logger.info(blockData.getAsString() + iterator + occluding,1);
             }
             occlusion.put(iterator, occluding);
+            if (!material.isAir()) {
+                for (BlockData selector : includedBlocks) {
+                    if (blockData.matches(selector)) {
+                        included.set(iterator);
+                        break;
+                    }
+                }
+            }
             try {
                 if (blockData.createBlockState() instanceof TileState) {
                     //Logger.debug("tile at" + iterator + " is tile entity" + material.name());
@@ -99,10 +121,11 @@ public class PacketEventsPaperBlockInfoResolver implements BlockInfoResolver {
             }
             iterator++;
         }
-        boolean[][] result = new boolean[2][lastNonAirID + 1];
+        boolean[][] result = new boolean[3][lastNonAirID + 1];
         for (int i = 0; i < (lastNonAirID + 1) /*Ignore the trailing airs*/; i++) {
             result[0][i] = occlusion.get(i);
             result[1][i] = tileEntity.get(i);
+            result[2][i] = result[1][i] || included.get(i);
         }
         return result;
     }
