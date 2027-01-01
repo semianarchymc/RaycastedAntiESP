@@ -836,7 +836,6 @@ public abstract class PacketEventsEntityViewController extends PacketEntityViewC
         if (sendSpawnPacket) {
             viewer.writePacketSilently(buildSpawnPacket(entity));
         }
-        sendEntityAbsoluteCorrection(viewer, entity);
 
         for (PacketWrapper<?> cachedPacket : replayData.getPackets()) {
             if (cachedPacket.getClass() == WrapperPlayServerEntityMetadata.class) {
@@ -856,6 +855,9 @@ public abstract class PacketEventsEntityViewController extends PacketEntityViewC
                 Logger.warning("Unsupported cached packet type for replay: " + cachedPacket.getClass().getName(), 2, PacketEventsEntityViewController.class);
             }
         }
+        // Applying sleeping metadata moves the client to the bed, which may be a
+        // virtual block far from the player. Restore the tracked position last.
+        sendEntityAbsoluteCorrection(viewer, entity);
         writeEntityRelationships(viewer, data, entity, entity.entityID());
     }
 

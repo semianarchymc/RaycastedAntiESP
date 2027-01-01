@@ -24,6 +24,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -44,6 +45,18 @@ public class EventListener extends PaperListener {
         this.plugin = plugin;
         this.engine = engine;
         this.currentTickSupplier = currentTickSupplier;
+
+        // Canvas async teleports can complete without a Bukkit PlayerTeleportEvent.
+        // Sample the actual destination even if the player stands still afterwards.
+        Class<?> postTeleport = RaycastedAntiESP.getClass("io.canvasmc.canvas.event.EntityPostTeleportAsyncEvent");
+        if (postTeleport != null) {
+            Bukkit.getPluginManager().registerEvent(postTeleport.asSubclass(EntityEvent.class), this,
+                    EventPriority.MONITOR, (listener, event) -> {
+                        if (event instanceof EntityEvent arrival && arrival.getEntity() instanceof Player player) {
+                            updateOwnLocation(player, player.getLocation());
+                        }
+                    }, plugin);
+        }
     }
 
     public static EventListener initialise(RaycastedAntiESP plugin, PaperAsyncEngine engine, IntSupplier currentTickSupplier) {
